@@ -2,35 +2,374 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Abriendo…</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f6f5c">
+<title>QR dinámicos</title>
 <style>
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;color:#333;text-align:center;padding:24px}
-  a{color:#1f6f5c;font-weight:600;word-break:break-all}
+  :root{--bg:#f3f1ec;--panel:#fff;--ink:#1c1b19;--mute:#6d6a63;--line:#e3e0d8;--accent:#1f6f5c;--accent-ink:#fff;--danger:#b3261e}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;font-size:16px}
+  [hidden]{display:none !important}
+  button,input,select{font:inherit;color:inherit}
+  input[type=text],input[type=password],input[type=number],input[type=url],select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+  input[type=color]{width:100%;height:44px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  label{display:block;font-size:14px;font-weight:600;margin:0 0 12px}
+  label>span{display:block;margin-bottom:5px}
+  label.check{display:flex;gap:10px;align-items:center;font-weight:400}
+  label.check input{width:18px;height:18px;accent-color:var(--accent)}
+  button{border:1px solid var(--line);background:#fff;padding:11px 14px;border-radius:10px;font-weight:600;font-size:15px;cursor:pointer}
+  button:active{transform:scale(.98)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  button.danger{color:var(--danger)}
+  button.ghost{border:0;background:none;color:var(--mute);padding:8px 10px}
+  .hint{font-size:13px;color:var(--mute);line-height:1.45;margin:6px 0 0}
+  .err{color:var(--danger);font-size:14px;min-height:1.2em;margin:6px 0 0}
+
+  /* Login */
+  #login{min-height:100vh;display:grid;place-items:center;padding:24px}
+  .loginbox{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 22px}
+  .loginbox h1{margin:0 0 4px;font-size:22px}
+  .loginbox p{margin:0 0 20px;color:var(--mute);font-size:14px}
+  .logo{width:44px;height:44px;border-radius:12px;background:var(--accent);display:grid;place-items:center;margin-bottom:14px}
+  .logo svg{width:26px;height:26px}
+
+  /* Principal */
+  .wrap{max-width:720px;margin:0 auto;padding:0 14px calc(96px + env(safe-area-inset-bottom))}
+  .top{display:flex;align-items:center;justify-content:space-between;padding:18px 2px 10px}
+  .top h1{margin:0;font-size:22px;letter-spacing:-.01em}
+  .banner{background:#fff4e5;border:1px solid #f3cf9a;color:#6b4300;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;margin:6px 0 12px}
+  .banner b{display:block;margin-bottom:2px}
+  .banner ol{margin:6px 0 0;padding-left:20px}
+  .empty{text-align:center;color:var(--mute);padding:44px 18px;border:2px dashed var(--line);border-radius:16px;margin-top:8px}
+
+  .qr{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .qr .head{display:flex;gap:14px}
+  .thumb{flex:none;width:92px;height:92px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .thumb svg{width:100%;height:100%;display:block}
+  .info{min-width:0;flex:1}
+  .nm{font-weight:700;font-size:17px;line-height:1.2;overflow-wrap:anywhere}
+  .chip{display:inline-block;font-size:12px;font-weight:600;color:var(--accent);background:#e6f1ed;border-radius:99px;padding:2px 9px;margin:5px 0}
+  .dest{display:block;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+  .meta{font-size:12px;color:var(--mute);margin-top:3px}
+  .acts{margin-top:12px;display:grid;gap:8px}
+  .acts .row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .acts .row button{padding:9px 4px;font-size:13px;font-weight:600}
+
+  .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));padding:14px 26px;border-radius:99px;box-shadow:0 6px 20px rgba(31,111,92,.4);font-size:16px;z-index:5}
+  .fab:active{transform:translateX(-50%) scale(.98)}
+
+  /* Diálogos */
+  dialog{border:0;padding:0;color:var(--ink);background:var(--panel)}
+  dialog::backdrop{background:rgba(20,20,20,.45)}
+  dialog.sheet{width:min(520px,100%);max-width:100%;margin:auto auto 0;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+  @media (min-width:600px){dialog.sheet{margin:auto;border-radius:20px}}
+  dialog h2{margin:0 0 14px;font-size:19px}
+  .dlgbtns{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
+  .fixed{background:#f3f1ec;border-radius:10px;padding:10px 12px;font-size:13px;word-break:break-all;margin-bottom:12px}
+  .fixed small{display:block;color:var(--mute);margin-bottom:3px;font-weight:600}
+  .fixed button{margin-top:8px;padding:6px 10px;font-size:13px}
+
+  dialog.full{width:100%;height:100%;max-width:none;max-height:none;margin:0;display:none;flex-direction:column;border-radius:0}
+  dialog.full[open]{display:flex}
+  .fhead{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .fhead h2{margin:0;font-size:18px}
+  .fbody{flex:1;overflow:auto;padding:14px;background:var(--bg)}
+  .opts{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 14px 2px;margin-bottom:14px;max-width:720px;margin-inline:auto}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pvwrap{max-width:720px;margin:0 auto;display:flex;justify-content:center}
+  .info2{text-align:center;font-size:13px;color:var(--mute);margin:10px 0}
+  .ffoot{padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:10px}
+  .ffoot button{flex:1}
+
+  /* Hoja de tarjetas */
+  .sheetp{background:#fff;display:grid;justify-content:center;align-content:center;overflow:hidden;flex:none;box-shadow:0 2px 14px rgba(0,0,0,.15)}
+  .card{position:relative;display:flex;align-items:center;gap:calc(var(--ch)*.07);padding:calc(var(--ch)*.09);overflow:hidden}
+  .card.cut{outline:.15mm dashed #b9b9b9;outline-offset:-.075mm}
+  .card .q{height:100%;aspect-ratio:1;flex:none;display:block}
+  .card .txt{min-width:0;flex:1;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--ch)*.03)}
+  .card .t{font-weight:800;line-height:1.05;font-size:calc(var(--ch)*.11);letter-spacing:-.01em;overflow-wrap:anywhere}
+  .card .s{font-size:calc(var(--ch)*.06);line-height:1.25;opacity:.85}
+  .card.vertical{flex-direction:column;text-align:center;justify-content:center;gap:calc(var(--ch)*.03)}
+  .card.vertical .q{height:auto;width:min(100%,56%)}
+  .card.vertical .txt{flex:none;align-items:center}
+  .card.onlyqr{justify-content:center}
+  #printSheet{display:none}
+
+  #toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#222;color:#fff;padding:11px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:100;max-width:90vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+
+  @media print{
+    html,body{background:#fff}
+    #app,dialog,#toast{display:none !important}
+    #printSheet{display:grid !important;box-shadow:none;margin:0}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
 </style>
+<style id="pageRule"></style>
 </head>
 <body>
-<p id="m">Abriendo…</p>
+
+<div id="app">
+  <!-- Entrar -->
+  <section id="login" hidden>
+    <form class="loginbox" id="loginForm">
+      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4"/></svg></div>
+      <h1>QR dinámicos</h1>
+      <p>Entra con tu contraseña para crear y editar tus QR.</p>
+      <label><span>Contraseña</span><input type="password" id="pass" autocomplete="current-password" required></label>
+      <div class="err" id="loginErr"></div>
+      <button class="primary" style="width:100%;margin-top:8px" id="loginBtn">Entrar</button>
+    </form>
+  </section>
+
+  <!-- Panel -->
+  <section id="main" hidden>
+    <div class="wrap">
+      <div class="top"><h1>Mis QR dinámicos</h1><button class="ghost" id="logout">Salir</button></div>
+      <div id="banner"></div>
+      <div id="list"></div>
+    </div>
+    <button class="primary fab" id="fab">＋ Nuevo QR</button>
+  </section>
+</div>
+
+<!-- Crear / editar -->
+<dialog class="sheet" id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="dlgTitle">Nuevo QR</h2>
+    <div class="fixed" id="fixedBox" hidden><small>Dirección del QR (esta no cambia nunca)</small><span id="fixedUrl"></span><br><button type="button" id="copyFixed">Copiar</button></div>
+    <label><span>Nombre (solo para ti)</span><input type="text" id="fName" placeholder="Ej.: Menú del restaurante" maxlength="80" autocomplete="off"></label>
+    <label><span>Enlace a donde redirige</span><input type="text" id="fUrl" inputmode="url" placeholder="https://linkedin.com/in/tu-perfil" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="err" id="fErr"></div>
+    <div class="dlgbtns">
+      <button type="button" id="fCancel">Cancelar</button>
+      <button class="primary" id="fSave">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Tarjetas para imprimir -->
+<dialog class="full" id="printDlg">
+  <div class="fhead"><h2>Tarjetas para imprimir</h2><button class="ghost" id="pClose">Cerrar</button></div>
+  <div class="fbody">
+    <div class="opts">
+      <label><span>Título en la tarjeta</span><input type="text" id="pName" autocomplete="off"></label>
+      <label><span>Texto debajo (opcional)</span><input type="text" id="pSub" placeholder="Escanéame" autocomplete="off"></label>
+      <div class="g2">
+        <label><span>Color del QR</span><input type="color" id="pFg" value="#111111"></label>
+        <label><span>Fondo</span><input type="color" id="pBg" value="#ffffff"></label>
+        <label><span>Papel</span><select id="pPaper"><option value="215.9x279.4">Carta</option><option value="210x297">A4</option></select></label>
+        <label><span>Margen (mm)</span><input type="number" id="pMargin" value="8" min="0" max="30"></label>
+        <label><span>Ancho tarjeta (cm)</span><input type="number" id="pCw" value="9" min="3" max="20" step="0.1"></label>
+        <label><span>Alto tarjeta (cm)</span><input type="number" id="pCh" value="5.5" min="3" max="20" step="0.1"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="pOnly"> Solo el QR (sin textos)</label>
+      <label class="check"><input type="checkbox" id="pCut" checked> Líneas punteadas para cortar</label>
+    </div>
+    <div class="info2" id="pInfo"></div>
+    <div class="pvwrap" id="pvWrap"><div class="sheetp" id="pvSheet"></div></div>
+  </div>
+  <div class="ffoot"><button id="pPng">Bajar QR (PNG)</button><button class="primary" id="pPrint">🖨️ Imprimir</button></div>
+</dialog>
+
+<div id="printSheet" class="sheetp"></div>
+<div id="toast"></div>
+
+<script src="/qrcode.js"></script>
 <script>
-/* Lee enlaces.json y manda al visitante al destino que corresponda al código (?q=codigo).
-   Para cambiar a dónde lleva un QR, edita SOLO enlaces.json. */
-(async function(){
-  var m = document.getElementById('m');
-  var code = (new URLSearchParams(location.search).get('q') || '').trim().toLowerCase();
-  try {
-    var r = await fetch('enlaces.json?t=' + Date.now(), { cache: 'no-store' });
-    var d = await r.json();
-    var dest = d[code] || d['_default'];
-    if (!dest || !/^(https?:|mailto:|tel:)/i.test(dest)) throw new Error('sin destino');
-    m.textContent = 'Abriendo… ';
-    var a = document.createElement('a');
-    a.href = dest; a.textContent = 'toca aquí si no se abre solo';
-    m.appendChild(a);
-    location.replace(dest);
-  } catch (e) {
-    m.textContent = 'Este enlace no está disponible por ahora.';
+(function(){
+  const $ = id => document.getElementById(id);
+  const TOKEN_KEY = 'qrd:token', PRINT_KEY = 'qrd:print';
+  let items = [];
+  let editing = null;      // código en edición (null = nuevo)
+  let printing = null;     // item del diálogo de tarjetas
+
+  /* ---------- utilidades ---------- */
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const short = u => u.replace(/^https?:\/\/(www\.)?/i,'').replace(/\/$/,'');
+  const qrLink = code => location.origin + '/r/' + code;
+  const safeHref = u => /^(https?:|mailto:|tel:)/i.test(u) ? u : '#';
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
+    del(k){ try { localStorage.removeItem(k); } catch(e){} }
+  };
+  function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400); }
+  function textOn(hex){ const n = parseInt(hex.slice(1),16); return (0.299*(n>>16&255) + 0.587*(n>>8&255) + 0.114*(n&255)) > 150 ? '#141414' : '#ffffff'; }
+
+  function qrSvg(text, fg, cls){
+    const q = qrcode(0, 'M'); q.addData(text, 'Byte'); q.make();
+    const n = q.getModuleCount(), m = 2, s = n + m*2; let d = '';
+    for (let r=0; r<n; r++) for (let c=0; c<n; c++) if (q.isDark(r,c)) d += 'M'+(c+m)+' '+(r+m)+'h1v1h-1z';
+    return '<svg xmlns="http://www.w3.org/2000/svg"'+(cls?' class="'+cls+'"':'')+' viewBox="0 0 '+s+' '+s+'" shape-rendering="crispEdges"><rect width="'+s+'" height="'+s+'" fill="#fff"/><path d="'+d+'" fill="'+(fg||'#111')+'"/></svg>';
   }
+
+  /* ---------- API ---------- */
+  async function api(path, opt){
+    opt = opt || {};
+    const headers = { 'Content-Type': 'application/json' };
+    const t = store.get(TOKEN_KEY, '');
+    if (t) headers.Authorization = 'Bearer ' + t;
+    let r;
+    try { r = await fetch(path, { method: opt.method || 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined }); }
+    catch(e){ throw { error: 'Sin conexión. Revisa tu internet.' }; }
+    let j = {}; try { j = await r.json(); } catch(e){}
+    if (r.status === 401 && path !== '/api/login' && path !== '/api/login/'){ store.del(TOKEN_KEY); showLogin(); throw { error: j.error || 'Sesión vencida', silent: true }; }
+    if (!r.ok) throw j;
+    return j;
+  }
+
+  /* ---------- pantallas ---------- */
+  function showLogin(){ $('main').hidden = true; $('login').hidden = false; $('pass').value = ''; setTimeout(() => $('pass').focus(), 50); }
+  function showMain(){ $('login').hidden = true; $('main').hidden = false; load(); }
+
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('loginErr').textContent = ''; $('loginBtn').disabled = true;
+    try { const r = await api('/api/login', { method:'POST', body:{ password: $('pass').value } }); store.set(TOKEN_KEY, r.token); showMain(); }
+    catch(err){ $('loginErr').textContent = err.error || 'No se pudo entrar'; }
+    $('loginBtn').disabled = false;
+  });
+  $('logout').onclick = () => { store.del(TOKEN_KEY); showLogin(); };
+
+  async function load(){
+    $('banner').innerHTML = '';
+    try { items = (await api('/api/qrs')).items; render(); }
+    catch(err){
+      if (err.silent) return;
+      if (err.code === 'NO_STORAGE'){
+        $('banner').innerHTML = '<div class="banner"><b>Falta conectar la base de datos</b>En Vercel: tu proyecto → <b style="display:inline">Storage</b> → crear <b style="display:inline">Upstash Redis</b> → conectarlo al proyecto. Después ve a Deployments y toca Redeploy.</div>';
+        items = []; render();
+      } else { toast(err.error || 'Error al cargar'); }
+    }
+  }
+
+  function render(){
+    const el = $('list');
+    if (!items.length){ el.innerHTML = '<div class="empty"><b>Aún no tienes ningún QR</b><br>Toca “＋ Nuevo QR”, pega un enlace y listo.</div>'; return; }
+    el.innerHTML = items.map(it => {
+      const link = qrLink(it.code);
+      return '<article class="qr" data-code="'+esc(it.code)+'">' +
+        '<div class="head"><div class="thumb">'+qrSvg(link)+'</div>' +
+        '<div class="info"><div class="nm">'+esc(it.name)+'</div><span class="chip">'+esc(it.code)+'</span>' +
+        '<a class="dest" href="'+esc(safeHref(it.url))+'" target="_blank" rel="noopener">→ '+esc(short(it.url))+'</a>' +
+        '<div class="meta">'+it.hits+' escaneo'+(it.hits===1?'':'s')+'</div></div></div>' +
+        '<div class="acts"><button class="primary" data-act="edit">Cambiar enlace</button>' +
+        '<div class="row"><button data-act="print">Tarjetas</button><button data-act="png">Bajar</button><button data-act="test">Probar</button><button class="danger" data-act="del">Borrar</button></div></div></article>';
+    }).join('');
+  }
+
+  $('list').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const code = b.closest('.qr').dataset.code, it = items.find(x => x.code === code);
+    if (!it) return;
+    ({ edit: () => openForm(it), print: () => openPrint(it), png: () => downloadPng(it), test: () => window.open(qrLink(it.code), '_blank'), del: () => del(it) })[b.dataset.act]();
+  });
+
+  /* ---------- crear / editar ---------- */
+  function openForm(it){
+    editing = it ? it.code : null;
+    $('dlgTitle').textContent = it ? 'Cambiar enlace de ' + it.name : 'Nuevo QR';
+    $('fName').value = it ? it.name : '';
+    $('fUrl').value = it ? it.url : '';
+    $('fErr').textContent = '';
+    $('fixedBox').hidden = !it;
+    if (it) $('fixedUrl').textContent = qrLink(it.code);
+    $('dlg').showModal();
+    setTimeout(() => (it ? $('fUrl') : $('fName')).focus(), 60);
+  }
+  $('fab').onclick = () => openForm(null);
+  $('fCancel').onclick = () => $('dlg').close();
+  $('copyFixed').onclick = () => copy(qrLink(editing), 'Dirección copiada');
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('fErr').textContent = ''; $('fSave').disabled = true;
+    const body = { name: $('fName').value, url: $('fUrl').value };
+    try {
+      if (editing){ body.code = editing; await api('/api/qrs', { method:'PUT', body }); toast('Enlace actualizado ✓'); }
+      else { const r = await api('/api/qrs', { method:'POST', body }); toast(r.item.name + ' creado ✓'); }
+      $('dlg').close(); await load();
+    } catch(err){ if (!err.silent) $('fErr').textContent = err.error || 'No se pudo guardar'; }
+    $('fSave').disabled = false;
+  });
+
+  async function del(it){
+    if (!confirm('¿Borrar "' + it.name + '"?\n\nLas tarjetas ya impresas con este QR dejarán de funcionar.')) return;
+    try { await api('/api/qrs?code=' + encodeURIComponent(it.code), { method:'DELETE' }); toast('QR borrado'); load(); }
+    catch(err){ if (!err.silent) toast(err.error || 'No se pudo borrar'); }
+  }
+
+  function copy(text, msg){
+    const done = () => toast(msg);
+    const fb = () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch(e){ prompt('Copia:', text); } t.remove(); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, fb); else fb();
+  }
+
+  /* ---------- descargar PNG ---------- */
+  function fileBase(it){ return 'qr-' + (it.code || 'qr'); }
+  function downloadPng(it, fg){
+    const svg = qrSvg(qrLink(it.code), fg || '#111');
+    const img = new Image(), url = URL.createObjectURL(new Blob([svg], { type:'image/svg+xml' }));
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 1200;
+      const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, 1200, 1200);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = fileBase(it) + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+    };
+    img.src = url;
+  }
+
+  /* ---------- tarjetas ---------- */
+  const pFields = ['pSub','pFg','pBg','pPaper','pMargin','pCw','pCh'], pChecks = ['pOnly','pCut'];
+  function openPrint(it){
+    printing = it;
+    const s = store.get(PRINT_KEY, {});
+    pFields.forEach(f => { if (s[f] !== undefined) $(f).value = s[f]; });
+    pChecks.forEach(f => { if (s[f] !== undefined) $(f).checked = s[f]; });
+    $('pName').value = it.name;
+    $('printDlg').showModal();
+    renderPrint();
+  }
+  function buildSheet(el, zoom){
+    const link = qrLink(printing.code);
+    const [PW, PH] = $('pPaper').value.split('x').map(Number);
+    const m = Math.max(0, +$('pMargin').value || 0);
+    const cw = Math.max(3, +$('pCw').value || 9) * 10, ch = Math.max(3, +$('pCh').value || 5.5) * 10;
+    const cols = Math.floor((PW - 2*m + .01) / cw), rows = Math.floor((PH - 2*m + .01) / ch);
+    el.style.width = PW+'mm'; el.style.height = PH+'mm'; el.style.padding = m+'mm';
+    if (cols < 1 || rows < 1){ el.innerHTML = ''; return { n:0, PW }; }
+    const fg = $('pFg').value, bg = $('pBg').value, only = $('pOnly').checked;
+    const vertical = cw < ch * 1.15 && !only;
+    const cls = 'card' + ($('pCut').checked ? ' cut' : '') + (vertical ? ' vertical' : '') + (only ? ' onlyqr' : '');
+    const name = $('pName').value.trim(), sub = $('pSub').value.trim();
+    const tc = textOn(bg) === '#ffffff' ? '#fff' : fg;
+    const txt = only ? '' : '<div class="txt">' + (name ? '<div class="t" style="color:'+tc+'">'+esc(name)+'</div>' : '') + (sub ? '<div class="s">'+esc(sub)+'</div>' : '') + '</div>';
+    const one = '<div class="'+cls+'" style="--ch:'+ch+'mm;width:'+cw+'mm;height:'+ch+'mm;background:'+bg+';color:'+textOn(bg)+'">' + qrSvg(link, fg, 'q') + txt + '</div>';
+    el.style.gridTemplateColumns = 'repeat('+cols+','+cw+'mm)'; el.style.gridAutoRows = ch+'mm';
+    el.innerHTML = one.repeat(cols*rows);
+    return { n: cols*rows, cols, rows, PW, PH };
+  }
+  function renderPrint(){
+    if (!printing) return;
+    store.set(PRINT_KEY, Object.assign(Object.fromEntries(pFields.map(f => [f, $(f).value])), Object.fromEntries(pChecks.map(f => [f, $(f).checked]))));
+    const r = buildSheet($('pvSheet'));
+    buildSheet($('printSheet'));
+    $('pageRule').textContent = '@page{size:' + r.PW + 'mm ' + (r.PH||297) + 'mm;margin:0}';
+    $('pInfo').textContent = r.n ? r.n + ' tarjetas por hoja (' + r.cols + ' × ' + r.rows + ')' : 'La tarjeta no cabe en la hoja. Reduce el tamaño o el margen.';
+    const avail = $('pvWrap').clientWidth || 320;
+    $('pvSheet').style.zoom = Math.min(1, avail / (r.PW * 96 / 25.4));
+  }
+  [...pFields, ...pChecks, 'pName'].forEach(f => $(f).addEventListener('input', renderPrint));
+  window.addEventListener('resize', () => { if ($('printDlg').open) renderPrint(); });
+  $('pClose').onclick = () => $('printDlg').close();
+  $('pPrint').onclick = () => window.print();
+  $('pPng').onclick = () => downloadPng(printing, $('pFg').value);
+
+  /* ---------- inicio ---------- */
+  if (store.get(TOKEN_KEY, '')) showMain(); else showLogin();
 })();
 </script>
 </body>
