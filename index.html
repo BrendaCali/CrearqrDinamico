@@ -26,6 +26,10 @@
   button.danger{color:var(--danger)}
   button.ghost{border:0;background:none;color:var(--mute);padding:8px 10px}
   .hint{font-size:13px;color:var(--mute);line-height:1.45;margin:6px 0 0}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 14px}
+  .seg button{padding:10px 4px;font-size:14px}
+  .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  #rowPhone .hint{margin:-4px 0 12px}
   .err{color:var(--danger);font-size:14px;min-height:1.2em;margin:6px 0 0}
 
   /* Login */
@@ -141,8 +145,18 @@
   <form id="form" method="dialog">
     <h2 id="dlgTitle">Nuevo QR</h2>
     <div class="fixed" id="fixedBox" hidden><small>Dirección del QR (esta no cambia nunca)</small><span id="fixedUrl"></span><br><button type="button" id="copyFixed">Copiar</button></div>
+    <div class="seg" id="seg">
+      <button type="button" data-t="link" class="on">🔗 Enlace</button>
+      <button type="button" data-t="wa">💬 WhatsApp</button>
+      <button type="button" data-t="tel">📞 Llamar</button>
+    </div>
     <label><span>Nombre (solo para ti)</span><input type="text" id="fName" placeholder="Ej.: Menú del restaurante" maxlength="80" autocomplete="off"></label>
-    <label><span>Enlace a donde redirige</span><input type="text" id="fUrl" inputmode="url" placeholder="https://linkedin.com/in/tu-perfil" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label id="rowUrl"><span>Enlace a donde redirige</span><input type="text" id="fUrl" inputmode="url" placeholder="https://linkedin.com/in/tu-perfil" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div id="rowPhone" hidden>
+      <label><span>Número de celular</span><input type="text" id="fPhone" inputmode="tel" placeholder="60955035" autocomplete="off"></label>
+      <label id="rowMsg"><span>Mensaje inicial (opcional)</span><input type="text" id="fMsg" placeholder="Hola, quiero hacer un pedido" maxlength="200" autocomplete="off"></label>
+      <p class="hint">Sin código de país se usa +591 (Bolivia). Puedes escribir otro, por ejemplo +54 9 11 1234 5678.</p>
+    </div>
     <div class="err" id="fErr"></div>
     <div class="dlgbtns">
       <button type="button" id="fCancel">Cancelar</button>
@@ -255,7 +269,7 @@
       return '<article class="qr" data-code="'+esc(it.code)+'">' +
         '<div class="head"><div class="thumb">'+qrSvg(link)+'</div>' +
         '<div class="info"><div class="nm">'+esc(it.name)+'</div><span class="chip">'+esc(it.code)+'</span>' +
-        '<a class="dest" href="'+esc(safeHref(it.url))+'" target="_blank" rel="noopener">→ '+esc(short(it.url))+'</a>' +
+        '<a class="dest" href="'+esc(safeHref(it.url))+'" target="_blank" rel="noopener">→ '+esc(destLabel(it.url))+'</a>' +
         '<div class="meta">'+it.hits+' escaneo'+(it.hits===1?'':'s')+'</div></div></div>' +
         '<div class="acts"><button class="primary" data-act="edit">Cambiar enlace</button>' +
         '<div class="row"><button data-act="print">Tarjetas</button><button data-act="png">Bajar</button><button data-act="test">Probar</button><button class="danger" data-act="del">Borrar</button></div></div></article>';
@@ -270,16 +284,55 @@
   });
 
   /* ---------- crear / editar ---------- */
+  let ftype = 'link';
+  function setType(t){
+    ftype = t;
+    document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    $('rowUrl').hidden = t !== 'link';
+    $('rowPhone').hidden = t === 'link';
+    $('rowMsg').hidden = t !== 'wa';
+  }
+  $('seg').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b){ setType(b.dataset.t); $('fErr').textContent = ''; } });
+
+  // 8 dígitos = celular de Bolivia (se agrega 591); si ya trae código de país se respeta.
+  function normPhone(s){
+    let d = String(s).replace(/\D/g, '');
+    if (d.startsWith('00')) d = d.slice(2);
+    if (d.length <= 8) d = '591' + d;
+    return (d.length >= 10 && d.length <= 15) ? d : null;
+  }
+  function buildUrl(){
+    if (ftype === 'link') return $('fUrl').value;
+    const n = normPhone($('fPhone').value);
+    if (!n) return null;
+    if (ftype === 'tel') return 'tel:+' + n;
+    const msg = $('fMsg').value.trim();
+    return 'https://wa.me/' + n + (msg ? '?text=' + encodeURIComponent(msg) : '');
+  }
+  function parseUrl(u){
+    let m = u.match(/^https:\/\/wa\.me\/(\d+)(?:\?text=(.*))?$/);
+    if (m){ let t = ''; try { t = decodeURIComponent(m[2] || ''); } catch(e){} return { t:'wa', phone:'+' + m[1], msg:t }; }
+    m = u.match(/^tel:\+?(\d+)$/);
+    if (m) return { t:'tel', phone:'+' + m[1], msg:'' };
+    return { t:'link', url:u };
+  }
+  function destLabel(u){
+    const p = parseUrl(u);
+    return p.t === 'wa' ? 'WhatsApp ' + p.phone : p.t === 'tel' ? 'Llamar ' + p.phone : short(u);
+  }
+
   function openForm(it){
     editing = it ? it.code : null;
-    $('dlgTitle').textContent = it ? 'Cambiar enlace de ' + it.name : 'Nuevo QR';
+    $('dlgTitle').textContent = it ? 'Cambiar destino de ' + it.name : 'Nuevo QR';
     $('fName').value = it ? it.name : '';
-    $('fUrl').value = it ? it.url : '';
+    const p = it ? parseUrl(it.url) : { t:'link', url:'' };
+    $('fUrl').value = p.url || ''; $('fPhone').value = p.phone || ''; $('fMsg').value = p.msg || '';
+    setType(p.t);
     $('fErr').textContent = '';
     $('fixedBox').hidden = !it;
     if (it) $('fixedUrl').textContent = qrLink(it.code);
     $('dlg').showModal();
-    setTimeout(() => (it ? $('fUrl') : $('fName')).focus(), 60);
+    setTimeout(() => (it ? (p.t === 'link' ? $('fUrl') : $('fPhone')) : $('fName')).focus(), 60);
   }
   $('fab').onclick = () => openForm(null);
   $('fCancel').onclick = () => $('dlg').close();
@@ -287,7 +340,9 @@
   $('form').addEventListener('submit', async e => {
     e.preventDefault();
     $('fErr').textContent = ''; $('fSave').disabled = true;
-    const body = { name: $('fName').value, url: $('fUrl').value };
+    const url = buildUrl();
+    if (url === null){ $('fErr').textContent = 'El número no es válido. Ejemplo: 60955035'; $('fSave').disabled = false; return; }
+    const body = { name: $('fName').value, url };
     try {
       if (editing){ body.code = editing; await api('/api/qrs', { method:'PUT', body }); toast('Enlace actualizado ✓'); }
       else { const r = await api('/api/qrs', { method:'POST', body }); toast(r.item.name + ' creado ✓'); }

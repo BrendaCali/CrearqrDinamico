@@ -80,7 +80,8 @@ function slug(s) {
 function cleanUrl(u) {
   u = String(u || '').trim();
   if (!u || u.length > 2000) return null;
-  if (/^(mailto|tel):/i.test(u)) return u;
+  if (/^tel:/i.test(u)) return /^tel:\+?[0-9]{6,15}$/i.test(u) ? u : null;
+  if (/^mailto:/i.test(u)) return /^mailto:[^\s<>"']+$/i.test(u) ? u : null;
   if (!/^[a-z][a-z0-9+.\-]*:\/\//i.test(u)) u = 'https://' + u;
   try {
     const x = new URL(u);
